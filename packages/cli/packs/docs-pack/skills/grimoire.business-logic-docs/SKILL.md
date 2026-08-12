@@ -130,7 +130,7 @@ Only add information you are certain about from the provided input.
 - **Feature requests**: MUST NOT be added to business logic docs. If the input contains feature requests or planned capabilities, exclude them and mention to the user what was excluded and why.
 - **UX-only decisions**: Do not document in business logic docs unless they enforce a business constraint (e.g., a disabled button that prevents an invalid state transition is a constraint; a button label rename is not).
 - **Scope/phase annotations**: Do not add "deferred to phase 2" or "planned for future release" annotations. Business logic docs describe what IS true now, not what's planned. If a capability doesn't exist yet, there's nothing to document.
-- **Template compliance**: Do NOT invent new template sections. Only use sections defined in [references/tier2-template.md](references/tier2-template.md). If information doesn't fit an existing section, it likely doesn't belong in business logic docs.
+- **Template compliance**: Do NOT invent new template sections or new top-level rule fields. Only use sections and fields defined in [references/tier2-template.md](references/tier2-template.md); within a field, bold-labeled sub-points are fine. If information doesn't fit an existing section, it likely doesn't belong in business logic docs.
 
 ### Step 5: Validate and Present
 
@@ -206,7 +206,7 @@ E.g., `orders.md`, `payments.md`, `inventory.md`. Each follows the template in [
 - **Purpose** — What this area does and why it exists.
 - **Key Entities** — Core entities, attributes, relationships. Use mermaid for non-trivial relationships.
 - **Constraints** — The highest-value content. MUST and MUST NOT rules with business reasons.
-- **Business Rules & Invariants** — Each rule states: what the rule is, why it exists (the business reason), where it's enforced in code, a concrete example including an edge case, and for critical rules a counterexample.
+- **Business Rules & Invariants** — Each rule states: what the rule is, why it exists (the business reason), where it's enforced in code, for runtime-behavior rules a concrete example including an edge case, and for critical rules a counterexample. A rule about enforcement mechanics (a grant shape, a constraint spelling, a dependency direction) needs no Example — its Counterexample carries the value. A canonical field may hold several **bold-labeled sub-points** (e.g., a `**Why**` containing "**Why no salt**", "**Why no slow KDF**") when one field genuinely has more than one argument; the labels index the arguments without inventing new top-level fields.
 - **Workflows & State Transitions** — Key processes with mermaid state diagrams for anything with 3+ states. Specify triggers and validations.
 - **Decision Trees** — Sequential if-then format for multi-branch conditional logic.
 - **Integration Points** — External systems, APIs, other domain areas. Note contracts and assumptions.
@@ -258,7 +258,7 @@ Follow these when writing or updating business logic docs:
 
 10. **Use decision trees for complex conditional logic.** Any logic with 3+ branches MUST use sequential if-then format. Mark mutually exclusive paths explicitly. No prose-only descriptions for multi-branch logic.
 
-11. **Mark information sources.** Tag rules with their origin using the format `[SOURCE: type — YYYY-MM-DD]` when a date is available: e.g., `[SOURCE: user-story — 2025-01-15]`, `[SOURCE: discussion — 2025-02-10]`. The date is optional — omit the suffix when no date is explicitly provided (e.g., `[SOURCE: change-request]` is fine). During audits (Workflow 3 only), rules surfaced from code analysis get `[SOURCE: code-audit — unconfirmed]` and MUST be confirmed with the user before being treated as business rules. Incorrect docs are worse than missing docs.
+11. **Mark information sources — type only, never a date.** Tag rules with their origin: `[SOURCE: user-story]`, `[SOURCE: discussion]`, `[SOURCE: change-request]`, `[SOURCE: stakeholder-requirement]` (a requirement stated by the requestor or a stakeholder), or `[SOURCE: sme-explanation]` (a subject-matter expert explaining how a business rule currently works). Dates are provenance and git already carries them — a dated tag duplicates what git tracks (principle 6). During audits (Workflow 3 only), rules surfaced from code analysis get `[SOURCE: code-audit — unconfirmed]` and MUST be confirmed with the user before being treated as business rules. Incorrect docs are worse than missing docs.
 
 12. **State machines over prose for workflows.** Any process with 3+ states MUST use a mermaid stateDiagram plus a transition table. No prose-only workflow descriptions for stateful processes.
 

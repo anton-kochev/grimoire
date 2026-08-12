@@ -57,9 +57,15 @@ Each rule follows this pattern:
 - **Rule**: State the rule clearly.
 - **Why**: Explain the business reason (this enables AI to reason correctly in adjacent code).
 - **Enforced in**: Point to where in the codebase this is enforced (file, class, or function name). Leave empty or use `<!-- TODO: add code location after implementation -->` if not yet implemented.
-- **Example**: A concrete scenario illustrating the rule, including at least one edge case.
+- **Example** *(runtime-behavior rules)*: A concrete scenario illustrating the rule, including at least one edge case. Rules about enforcement mechanics (grant shapes, constraint spellings, dependency directions) need no Example — their Counterexample carries the value.
 - **Counterexample** *(critical rules)*: Show the wrong behavior and why it fails.
-- **Source**: `[SOURCE: user-story]`, `[SOURCE: discussion]`, `[SOURCE: change-request]`, or `[SOURCE: code-audit — unconfirmed]`.
+- **Source**: `[SOURCE: user-story]`, `[SOURCE: discussion]`, `[SOURCE: change-request]`, `[SOURCE: stakeholder-requirement]`, `[SOURCE: sme-explanation]`, or `[SOURCE: code-audit — unconfirmed]`. Type only — never a date; git carries chronology.
+
+These six field names are the only legal top-level fields. Within a field, **bold-labeled
+sub-points** are fine when one field carries more than one argument — e.g. a `**Why**` whose
+paragraphs are headed "**Why no salt**" and "**Why no slow KDF**", or a `**Counterexample**`
+headed "**The design a future reader will propose**". The labels index arguments; they never
+replace or extend the six fields.
 
 ---
 

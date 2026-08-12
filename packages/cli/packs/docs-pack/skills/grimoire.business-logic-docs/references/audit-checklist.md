@@ -18,7 +18,9 @@ Present findings as questions, not assertions. Example: "This code seems to enfo
 
 - [ ] Every business rule has a "Why" explanation
 - [ ] Critical rules (invariants, constraints) have counterexamples
-- [ ] No unconfirmed `[SOURCE: code-audit — unconfirmed]` markers older than 30 days
+- [ ] Runtime-behavior rules have an "Example"; enforcement-mechanics rules may rely on their counterexample instead
+- [ ] No `[SOURCE: code-audit — unconfirmed]` markers linger — confirm each with the user or delete the rule
+- [ ] No SOURCE tag carries a date — git carries chronology
 - [ ] Decision trees exist for multi-branch logic (3+ paths)
 - [ ] Constraints section populated with MUST / MUST NOT items
 - [ ] Examples use concrete values, not abstract descriptions
