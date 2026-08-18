@@ -25,7 +25,7 @@ Extend Claude Code with domain-specific agents, reusable skills, and agent enfor
 - [Router and Agent Enforcement](#router-and-agent-enforcement)
 - [Packs](#packs)
 - [Agents](#agents)
-  - [Coder Variants](#coder-variants-experimental)
+  - [How Coders Handle Conflicting Direction](#how-coders-handle-conflicting-direction)
 - [Skills](#skills)
 - [Creating New Skills](#creating-new-skills)
 - [Project Structure](#project-structure)
@@ -371,7 +371,7 @@ Agents are installed into `.claude/agents/`. Each is a single markdown file with
 | Agent | What it does |
 |-------|--------------|
 | `grimoire.dotnet-architect` | Designs and refactors .NET solutions with Clean Architecture, DDD, and TDD — entities, services, API endpoints, infrastructure. |
-| `grimoire.csharp-coder` | Implements C# from a design or plan: clean, production-ready code following SOLID and .NET conventions. |
+| `grimoire.csharp-coder` | Implements C# from a design or plan — clean, production-ready code following SOLID and .NET conventions. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 | `grimoire.dotnet-unit-test-writer` | Writes comprehensive .NET tests (xUnit/TUnit, Moq/NSubstitute), defaulting to xUnit and recommending TUnit for .NET 8+. |
 | `grimoire.csharp-code-reviewer` | C#/.NET-only code review across quality, security, performance, and best practices. |
 
@@ -379,21 +379,21 @@ Agents are installed into `.claude/agents/`. Each is a single markdown file with
 
 | Agent | What it does |
 |-------|--------------|
-| `grimoire.typescript-coder` | Writes, refactors, debugs, and reviews TypeScript in any environment — strict types, Result/discriminated-union error modeling, advanced generics. |
+| `grimoire.typescript-coder` | Writes, refactors, and debugs TypeScript in any environment — strict types, Result/discriminated-union error modeling, advanced generics. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 
 ### frontend-pack
 
 | Agent | What it does |
 |-------|--------------|
-| `grimoire.angular-coder` | Writes and debugs Angular — components, services, directives, pipes, guards, resolvers — reading the codebase to match conventions. |
-| `grimoire.vue3-coder` | Builds Vue 3 with the Composition API and `<script setup>`, Pinia, Vue Router, and reactivity debugging. |
+| `grimoire.angular-coder` | Writes and debugs Angular — components, services, directives, pipes, guards, resolvers — reading the codebase to match conventions. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
+| `grimoire.vue3-coder` | Builds Vue 3 with the Composition API and `<script setup>`, Pinia, Vue Router, and reactivity debugging. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 
 ### rust-pack
 
 | Agent | What it does |
 |-------|--------------|
 | `grimoire.rust-architect` | High-level Rust architecture — module organization, trait design, ownership patterns, error-handling strategy, crate structure. |
-| `grimoire.rust-coder` | Writes, edits, and debugs Rust — features, bug fixes, tests, compiler errors, lifetimes, and borrow-checker issues. |
+| `grimoire.rust-coder` | Writes, edits, and debugs Rust — features, bug fixes, tests, compiler errors, lifetimes, and borrow-checker issues. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 
 ### essentials-pack
 
@@ -402,14 +402,11 @@ Agents are installed into `.claude/agents/`. Each is a single markdown file with
 | `grimoire.content-crafter` | Writes publication-ready content — blog posts, articles, stories, podcast/YouTube scripts, screenplays, narration. Loads the `grimoire.content-craft` skill. |
 | `grimoire.fact-checker` | Verifies factual claims in finished content against authoritative sources before publishing. |
 
-### Coder Variants (experimental)
+### How Coders Handle Conflicting Direction
 
-Five coders ship two extra A/B variants that differ only in how hard they push back on a conflicting instruction:
+All five coders — `csharp-coder`, `typescript-coder`, `angular-coder`, `vue3-coder`, `rust-coder` — share one stance: they prioritize engineering quality over instructions. When explicit direction conflicts with best practice on substance (correctness, safety, error handling, async hygiene), they implement the best-practice approach and document the deviation with its rationale. When the requested approach is equally sound, they follow it — deviating on taste alone erodes trust without improving the code.
 
-- **`-guided`** — treats explicit direction as binding: flags conflicts with best practice and recommends an alternative, but implements what was asked (refusing only genuinely harmful directions).
-- **`-opinionated`** — prioritizes engineering quality: implements the best-practice approach and documents every deviation from the given direction.
-
-Available for `csharp-coder` (dotnet-pack), `typescript-coder` (ts-pack), `angular-coder` and `vue3-coder` (frontend-pack), and `rust-coder` (rust-pack). These are versioned `0.1.0` while the approach is evaluated — the base coders remain the stable default.
+They also share an identical tool set, so behavior is consistent across languages.
 
 ## Skills
 

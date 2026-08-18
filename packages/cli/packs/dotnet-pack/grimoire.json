@@ -11,20 +11,8 @@
     {
       "name": "grimoire.csharp-coder",
       "path": "agents/grimoire.csharp-coder.md",
-      "description": "Implements C# code based on architectural decisions, predefined plans, or technical specifications. Translates designs into clean, production-ready code following SOLID principles and .NET conventions.",
-      "version": "2.1.1"
-    },
-    {
-      "name": "grimoire.csharp-coder-guided",
-      "path": "agents/grimoire.csharp-coder-guided.md",
-      "description": "Implements C# code from architectural decisions, plans, or technical specifications. Guided variant: treats explicit direction as binding — flags conflicts with best practice and recommends alternatives, but implements what was asked (refusing only genuinely harmful directions).",
-      "version": "0.2.0"
-    },
-    {
-      "name": "grimoire.csharp-coder-opinionated",
-      "path": "agents/grimoire.csharp-coder-opinionated.md",
-      "description": "Implements C# code from architectural decisions, plans, or technical specifications. Opinionated variant: prioritizes engineering quality over instructions — implements the best-practice approach and documents every deviation with its rationale.",
-      "version": "0.2.0"
+      "description": "Implements C# code from architectural decisions, plans, or technical specifications — clean, production-ready code following SOLID principles and .NET conventions. Prioritizes engineering quality: implements the best-practice approach when direction conflicts with it, and documents the deviation.",
+      "version": "3.0.0"
     },
     {
       "name": "grimoire.dotnet-architect",
