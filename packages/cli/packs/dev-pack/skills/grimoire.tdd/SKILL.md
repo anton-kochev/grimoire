@@ -194,6 +194,46 @@ design, don't contort the test.
 
 ---
 
+## Tests that pin instead of drive
+
+Rule 2 hands you the red bar for free — but only for a test that *drives behavior
+into existence*. It fails because the code isn't written yet, and that failure is
+what proves it can detect the behavior's absence.
+
+The other kind of test pins something that **already works**: an invariant guard,
+a deny-list, the exact contents of a config or a policy. Nobody is driving new
+behavior; the test exists so that a *future* change goes red. It is green the
+moment you write it, by construction — so Rule 2 still applies and you have to
+**manufacture** the failure. Apply the smallest change the test is meant to
+catch, run it, read the message — it should name what drifted — then revert and
+verify the tree is back where it was.
+
+**Asked to prove a pin can fail, people and agents alike demonstrate that it
+*matches*:** test green, value correct, proof delivered. It is not. Matching
+shows the test can read; only red shows it can object. The distinction is easy to
+miss under an explicit instruction to write a provable-fail control, and guards
+written under exactly that instruction routinely turn out to pass against the
+mutation they exist to catch.
+
+So the deliverable is a table, not an assurance: **the mutation, the test that
+went red, the message it printed.** A pin whose reddening change you cannot name
+is a decoration.
+
+**Mutate something you can regenerate** — build output, a generated artifact, a
+copy — or your own uncommitted line, reverted after. Never disable a control that
+is currently protecting something to prove a test watches it; find an equivalent
+case that is already broken instead.
+
+**A pin is only as strong as its expected value is hard to edit.** The cheapest
+way to green a failing pin is to paste the actual value over the expected one,
+after which the test asserts that the thing equals itself. Comparing *sets*
+rather than serialized strings resists that — a reordering never reddens, only a
+real widening does — and so does holding the expectation in a table where each
+entry carries a written justification, since adding one then costs a sentence the
+author must compose and a reviewer can weigh.
+
+---
+
 ## When to flex (and when to skip)
 
 TDD is a strong default for non-trivial logic, but it is a tool, not a religion.
@@ -229,7 +269,8 @@ because a step got hard is not.
   point.
 - **Tests that can't fail.** If you never saw it red for the right reason, you
   don't know it tests anything. Assertion-free tests and tests that pass on
-  arrival are decorations.
+  arrival are decorations — and a test that pins existing state passes on arrival
+  by design, so its red bar has to be manufactured deliberately.
 - **Asserting on implementation.** Coupling tests to private methods, call
   sequences, or full-object snapshots makes every refactor break the suite, so
   people stop refactoring — the exact opposite of the goal.
