@@ -167,6 +167,23 @@ describe('runAgentApproachesFor', () => {
     );
   });
 
+  it('should bind the code-comments approach to the code-comments skill', async () => {
+    writeAgent(projectDir, 'my-agent', { skills: ['grimoire.code-comments'] });
+    writeSkill(projectDir, 'grimoire.code-comments');
+    makeManifest(projectDir, { 'my-agent': {} });
+    mockMultiselect.mockResolvedValueOnce(['code-comments'] as never);
+
+    await runAgentApproachesFor(projectDir, 'my-agent');
+
+    expect(readAgents(projectDir)['my-agent']!.approaches).toEqual([
+      {
+        name: 'code-comments',
+        directive: findApproach('code-comments')!.directive,
+        skill: 'grimoire.code-comments',
+      },
+    ]);
+  });
+
   it('should attach directive-only when "none" is chosen in the bind select', async () => {
     writeAgent(projectDir, 'my-agent');
     writeSkill(projectDir, 'grimoire.unit-testing-dotnet');

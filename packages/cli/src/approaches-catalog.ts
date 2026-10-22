@@ -91,6 +91,16 @@ export const APPROACHES_CATALOG: readonly ApproachDefinition[] = [
       'generator. Never use string-interpolated or ad-hoc ILogger calls.',
     skillMatch: ['modern-csharp'],
   },
+  {
+    id: 'code-comments',
+    label: 'Purposeful code comments',
+    description: 'comment only what prevents a wrong edit; keep comments accurate',
+    directive:
+      'Comment only what the code cannot say: intent, contracts, constraints, non-obvious ' +
+      'mechanisms, and consequences of plausible changes. Never narrate code or invent ' +
+      'rationale. When you change behavior, update or remove every comment that describes it.',
+    skillMatch: ['code-comments'],
+  },
 ];
 
 export function findApproach(id: string): ApproachDefinition | undefined {

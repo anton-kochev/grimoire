@@ -33,6 +33,12 @@
       "path": "skills/grimoire.tdd",
       "description": "A test-first workflow for writing or changing code: list the behaviors you want, drive each one into existence through the red-green-refactor loop, and let the tests shape the design. Use whenever the user wants to build a feature, fix a bug, or change behavior test-first — triggers include TDD, test-driven, test first, write tests first, red-green-refactor, drive this with tests, or any request to implement well-tested logic (parsers, algorithms, business rules, state machines, API handlers) where jumping straight to implementation would risk untested or over-built code. Use it proactively for non-trivial logic even when the user doesn't say TDD, and apply it in ANY language — the loop is identical whether the runner is pytest, JUnit, Jest, RSpec, Go test, or anything else.",
       "version": "1.1.0"
+    },
+    {
+      "name": "grimoire.code-comments",
+      "path": "skills/grimoire.code-comments",
+      "description": "Rules for writing, editing, and reviewing code comments in any language: a one-question test for whether a comment earns its place, what to keep (intent, contracts, constraints, non-obvious mechanisms, traps) and what to cut (narration, restated names, patch diaries), where long rationale belongs, and how to keep comments accurate as code changes. Use when adding comments, changing code that has comments, or reviewing and cleaning up comments. Triggers: code comments, commenting, doc comments, XML docs, JSDoc, docstrings, stale comment, misleading comment, comment cleanup, explain why, should I comment this.",
+      "version": "1.0.0"
     }
   ]
 }
