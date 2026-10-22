@@ -26,7 +26,7 @@ When an agent with attached approaches runs:
    Skill tool with skill "grimoire.unit-testing-dotnet", then adhere to it ...
    ```
 
-2. **At finish** — the router checks compliance. If the run **edited files** but never loaded the bound skill, the agent is sent back with corrective feedback (load the skill, review every edit against it, fix violations) and keeps working instead of finishing. This happens at most **once per run**; cancelled or errored runs are never bounced.
+2. **At finish** — the router checks compliance. If the run **edited files** but never loaded the bound skill, the agent is sent back with corrective feedback (load the skill, review every edit against it, fix violations) and keeps working instead of finishing. Approaches with a **review** checklist (like Purposeful code comments) send every editing run back for one final pass: the checklist plus the list of files the run edited. Both land in a single message. This happens at most **once per run**; cancelled or errored runs are never bounced.
 
 What it deliberately does **not** do:
 
@@ -64,6 +64,7 @@ That's it — the required hooks are wired into `.claude/settings.local.json` au
 | .NET Web API best practices | routing/binding, validation, ProblemDetails, TypedResults | `dotnet-web-api` |
 | Modern TypeScript code | no `any`, discriminated unions, strict-mode-clean | `modern-typescript` |
 | .NET compile-time logging | LoggerMessage source generator only | `modern-csharp` |
+| Purposeful code comments | comments only where they prevent a wrong edit; kept accurate. Final review of comments in edited files | `code-comments` |
 
 Approaches are agent-independent: the same TDD checkbox binds `grimoire.unit-testing-dotnet` on `csharp-coder` and `grimoire.unit-testing-typescript` on `typescript-coder`. An approach with no matching skill installed still injects its directive — only the finish-verification is disabled.
 
@@ -76,7 +77,7 @@ tail -5 .claude/logs/grimoire-router.log | jq .
 ```
 
 - The start row shows `"approaches_enforced": ["tdd"]`.
-- The stop row shows `"approach_check"`: `"passed"` (bound skill was loaded), `"bounced"` (sent back for rework, with `"approach_violations"`), or `"skipped"` (nothing to verify — read-only run, cancelled/errored stop, or already bounced once).
+- The stop row shows `"approach_check"`: `"passed"` (bound skill was loaded, no review pending), `"bounced"` (sent back, with `"approach_violations"` for missing skills and/or `"approach_reviews"` for requested reviews), or `"skipped"` (nothing to verify — read-only run, cancelled/errored stop, or already bounced once with a skill still missing).
 
 `grimoire logs` shows the same events in the viewer, and the Insights tab shows whether the run invoked its skills.
 
@@ -102,12 +103,13 @@ Attached approaches live in `.claude/grimoire.json`:
 }
 ```
 
-The config is self-contained — the directive text is stored in full, so you can hand-tune it, or hand-add a **custom approach** (any `name` + `directive`, optional `skill`) that isn't in the catalog. Custom entries show up in the manage flow and can be unchecked like any other. Malformed entries are ignored silently; hooks never fail over configuration.
+The config is self-contained — the directive (and `review`, when the approach has one) is stored in full, so you can hand-tune it, or hand-add a **custom approach** (any `name` + `directive`, optional `skill` and `review`) that isn't in the catalog. Text is copied at attach time: when a catalog approach gains or changes its `review`, uncheck and re-check it to pick that up. Custom entries show up in the manage flow and can be unchecked like any other. Malformed entries are ignored silently; hooks never fail over configuration.
 
 ## Good to know
 
 - **The agent needs the `Skill` tool.** If its frontmatter `tools:` list omits `Skill`, it can't load the bound skill — grimoire warns you at attach time.
 - **Read-only runs aren't bounced.** An agent that only analyzed code and made no edits finishes normally, even without loading the skill.
+- **A review costs one extra turn.** Every editing run of an agent with a review approach goes back once for the final pass — that's the price of a check the agent can't skip.
 - **One bounce per run, by design.** The feedback is marked in the transcript; a run that ignores it once isn't ping-ponged forever.
 - **Disabling `enforcement` doesn't touch approaches.** Their hooks survive the toggle; remove an approach by unchecking it.
 - **Removing the agent removes its approaches** along with the rest of its config entry.

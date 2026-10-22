@@ -19,6 +19,8 @@ export interface ApproachDefinition {
   directive: string;
   /** Case-insensitive substrings matched against skill names for binding. */
   skillMatch?: readonly string[];
+  /** Checklist the router asks the agent to run once, at SubagentStop, over its edited files. */
+  review?: string;
 }
 
 export const APPROACHES_CATALOG: readonly ApproachDefinition[] = [
@@ -100,6 +102,11 @@ export const APPROACHES_CATALOG: readonly ApproachDefinition[] = [
       'mechanisms, and consequences of plausible changes. Never narrate code or invent ' +
       'rationale. When you change behavior, update or remove every comment that describes it.',
     skillMatch: ['code-comments'],
+    review:
+      'Re-read every comment in the code files listed below, new and existing. Delete ' +
+      'narration and comments that restate names; fix comments your change made inaccurate; ' +
+      'add a short why or contract where a plausible wrong edit is easy. Leave licences, ' +
+      'tooling directives, and public API docs alone, and never invent rationale.',
   },
 ];
 

@@ -408,8 +408,8 @@ export function runSubagentStop(input: SubagentHookInput, logPath = '.claude/log
   const skillsActivated = transcriptText !== null ? extractActivatedSkills(transcriptText) : undefined;
 
   // Adherence check for enforced approaches: an editing run that never invoked
-  // a bound skill is bounced back once via additionalContext (the feedback's
-  // marker in the transcript caps it at one bounce per run).
+  // a bound skill, or whose approaches ask for a final review, is bounced back
+  // once via additionalContext (the feedback's marker caps it at one bounce).
   const approaches = loadAgentApproaches(projectDir, agentType);
   const check = approaches.length > 0
     ? evaluateApproachCheck(approaches, transcriptText, input.stop_reason)
@@ -420,8 +420,11 @@ export function runSubagentStop(input: SubagentHookInput, logPath = '.claude/log
     archived,
     ...(skillsActivated ? { skills_activated: skillsActivated } : {}),
     ...(check ? { approach_check: check.outcome } : {}),
-    ...(check?.outcome === 'bounced'
+    ...(check?.outcome === 'bounced' && check.violated.length > 0
       ? { approach_violations: check.violated.map((v) => v.name) }
+      : {}),
+    ...(check?.outcome === 'bounced' && check.reviews.length > 0
+      ? { approach_reviews: check.reviews.map((r) => r.name) }
       : {}),
   });
 
@@ -429,7 +432,7 @@ export function runSubagentStop(input: SubagentHookInput, logPath = '.claude/log
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: {
         hookEventName: 'SubagentStop',
-        additionalContext: buildApproachFeedback(check.violated),
+        additionalContext: buildApproachFeedback(check.violated, check.reviews, check.editedFiles),
       },
     }));
   }

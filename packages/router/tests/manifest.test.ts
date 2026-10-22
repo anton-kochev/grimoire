@@ -264,6 +264,29 @@ describe('loadManifest', () => {
       );
     });
 
+    it('should parse approaches with an optional trimmed review', () => {
+      writeGrimoireJson({
+        ...validRouter,
+        agents: {
+          'agent-a': {
+            approaches: [
+              { name: 'code-comments', directive: 'Comment well.', review: '  Re-read comments.  ' },
+              { name: 'tdd', directive: 'Tests first.', review: '   ' },
+              { name: 'docs', directive: 'Docs first.', review: 42 },
+            ],
+          },
+        },
+      });
+
+      const manifest = loadManifest(testDir);
+
+      expect(manifest.agents?.['agent-a']?.approaches).toEqual([
+        { name: 'code-comments', directive: 'Comment well.', review: 'Re-read comments.' },
+        { name: 'tdd', directive: 'Tests first.' },
+        { name: 'docs', directive: 'Docs first.' },
+      ]);
+    });
+
     it('should parse approaches alongside file_patterns', () => {
       writeGrimoireJson({
         ...validRouter,

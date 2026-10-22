@@ -101,13 +101,11 @@ function asArr(v: unknown): unknown[] {
 }
 
 /**
- * Extracts runtime-invoked skills from a Claude Code transcript. Malformed
- * lines and unknown shapes are ignored: hooks must never fail on transcript
- * schema drift.
+ * Yields every assistant tool_use block in a Claude Code transcript.
+ * Malformed lines and unknown shapes are ignored: hooks must never fail on
+ * transcript schema drift.
  */
-export function extractActivatedSkills(jsonlText: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
+function* assistantToolUses(jsonlText: string): Generator<Record<string, unknown>> {
   for (const line of jsonlText.split('\n')) {
     const trimmed = line.trim();
     if (!trimmed) continue;
@@ -120,45 +118,45 @@ export function extractActivatedSkills(jsonlText: string): string[] {
     if (obj?.['type'] !== 'assistant') continue;
     for (const rawBlock of asArr(asObj(obj['message'])?.['content'])) {
       const block = asObj(rawBlock);
-      if (block?.['type'] !== 'tool_use' || block['name'] !== 'Skill') continue;
-      const skill = asObj(block['input'])?.['skill'];
-      if (typeof skill !== 'string' || !skill || seen.has(skill)) continue;
-      seen.add(skill);
-      out.push(skill);
+      if (block?.['type'] === 'tool_use') yield block;
     }
   }
-  return out;
+}
+
+/** Extracts runtime-invoked skills from a Claude Code transcript, deduped. */
+export function extractActivatedSkills(jsonlText: string): string[] {
+  const seen = new Set<string>();
+  for (const block of assistantToolUses(jsonlText)) {
+    if (block['name'] !== 'Skill') continue;
+    const skill = asObj(block['input'])?.['skill'];
+    if (typeof skill === 'string' && skill) seen.add(skill);
+  }
+  return [...seen];
 }
 
 const EDIT_TOOL_NAMES = new Set(['Edit', 'Write', 'MultiEdit']);
 
-/**
- * True when the transcript contains an assistant Edit/Write/MultiEdit tool
- * use. Shares extractActivatedSkills' tolerance: malformed lines are ignored.
- */
+function isEditToolUse(block: Record<string, unknown>): boolean {
+  return typeof block['name'] === 'string' && EDIT_TOOL_NAMES.has(block['name']);
+}
+
+/** True when the transcript contains an assistant Edit/Write/MultiEdit tool use. */
 export function transcriptHasEdits(jsonlText: string): boolean {
-  for (const line of jsonlText.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    let obj: Record<string, unknown> | null;
-    try {
-      obj = asObj(JSON.parse(trimmed));
-    } catch {
-      continue;
-    }
-    if (obj?.['type'] !== 'assistant') continue;
-    for (const rawBlock of asArr(asObj(obj['message'])?.['content'])) {
-      const block = asObj(rawBlock);
-      if (
-        block?.['type'] === 'tool_use' &&
-        typeof block['name'] === 'string' &&
-        EDIT_TOOL_NAMES.has(block['name'])
-      ) {
-        return true;
-      }
-    }
+  for (const block of assistantToolUses(jsonlText)) {
+    if (isEditToolUse(block)) return true;
   }
   return false;
+}
+
+/** Files touched by Edit/Write/MultiEdit tool uses, deduped in first-seen order. */
+export function extractEditedFiles(jsonlText: string): string[] {
+  const seen = new Set<string>();
+  for (const block of assistantToolUses(jsonlText)) {
+    if (!isEditToolUse(block)) continue;
+    const filePath = asObj(block['input'])?.['file_path'];
+    if (typeof filePath === 'string' && filePath) seen.add(filePath);
+  }
+  return [...seen];
 }
 
 /**

@@ -56,6 +56,8 @@ export interface ApproachEntry {
   directive: string;
   /** Optional backing skill (directory name under .claude/skills). */
   skill?: string;
+  /** Optional checklist the agent runs once, at SubagentStop, over the files it edited. */
+  review?: string;
 }
 
 /**

@@ -187,8 +187,8 @@ function parseAgentsSection(
 
 /**
  * Validates a single raw approach entry. Returns null (never throws) when the
- * entry is not an object or lacks a non-empty `name`/`directive`; a `skill`
- * is kept only when it is a non-empty string.
+ * entry is not an object or lacks a non-empty `name`/`directive`; `skill` and
+ * `review` are kept only when they are non-empty strings.
  */
 export function parseApproachEntry(raw: unknown): ApproachEntry | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -201,6 +201,9 @@ export function parseApproachEntry(raw: unknown): ApproachEntry | null {
   const entry: ApproachEntry = { name, directive };
   if (typeof obj['skill'] === 'string' && obj['skill'].trim()) {
     entry.skill = obj['skill'].trim();
+  }
+  if (typeof obj['review'] === 'string' && obj['review'].trim()) {
+    entry.review = obj['review'].trim();
   }
   return entry;
 }

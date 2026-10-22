@@ -258,7 +258,7 @@ Agents declare skill assignments in their frontmatter with a `skills:` array (ma
 For each approach attached to an agent (see [Agent Approaches](#agent-approaches)) the router:
 
 1. **Injects a mandate at SubagentStart** via `additionalContext` — the agent sees the binding directives before its first prompt; skill-backed approaches instruct it to invoke the bound skill as its first action.
-2. **Verifies adherence at SubagentStop** — a run that edited files without ever invoking a bound skill receives corrective feedback and continues working instead of finishing. At most one bounce per run (stateless: the feedback marker in the transcript caps it), and never on cancelled/errored runs.
+2. **Verifies adherence at SubagentStop** — a run that edited files without ever invoking a bound skill receives corrective feedback and continues working instead of finishing. Approaches with a `review` checklist also send each editing run back for one final pass over the files it edited, in the same message. At most one bounce per run (stateless: the feedback marker in the transcript caps it), and never on cancelled/errored runs.
 
 Approaches are independent of the `enforcement` flag (which governs only file ownership) and involve no PreToolUse blocking — attaching an approach is itself the opt-in. An approach with no matching installed skill still injects its directive; only the finish-verification is disabled.
 

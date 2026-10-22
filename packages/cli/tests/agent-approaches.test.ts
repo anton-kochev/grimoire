@@ -167,7 +167,7 @@ describe('runAgentApproachesFor', () => {
     );
   });
 
-  it('should bind the code-comments approach to the code-comments skill', async () => {
+  it('should bind the code-comments approach to the code-comments skill with its review', async () => {
     writeAgent(projectDir, 'my-agent', { skills: ['grimoire.code-comments'] });
     writeSkill(projectDir, 'grimoire.code-comments');
     makeManifest(projectDir, { 'my-agent': {} });
@@ -175,13 +175,27 @@ describe('runAgentApproachesFor', () => {
 
     await runAgentApproachesFor(projectDir, 'my-agent');
 
+    const def = findApproach('code-comments')!;
+    expect(def.review).toBeTruthy();
     expect(readAgents(projectDir)['my-agent']!.approaches).toEqual([
       {
         name: 'code-comments',
-        directive: findApproach('code-comments')!.directive,
+        directive: def.directive,
         skill: 'grimoire.code-comments',
+        review: def.review,
       },
     ]);
+  });
+
+  it('should not write a review for approaches without one', async () => {
+    writeAgent(projectDir, 'my-agent', { skills: ['grimoire.unit-testing-dotnet'] });
+    writeSkill(projectDir, 'grimoire.unit-testing-dotnet');
+    makeManifest(projectDir, { 'my-agent': {} });
+    mockMultiselect.mockResolvedValueOnce(['tdd'] as never);
+
+    await runAgentApproachesFor(projectDir, 'my-agent');
+
+    expect(readAgents(projectDir)['my-agent']!.approaches![0]).not.toHaveProperty('review');
   });
 
   it('should attach directive-only when "none" is chosen in the bind select', async () => {

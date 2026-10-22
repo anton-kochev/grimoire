@@ -16,7 +16,7 @@ function makeManifest(
   projectDir: string,
   agents: Record<string, {
     file_patterns?: string[];
-    approaches?: Array<{ name?: string; directive?: string; skill?: string }>;
+    approaches?: Array<{ name?: string; directive?: string; skill?: string; review?: string }>;
   }>,
 ): void {
   const claudeDir = join(projectDir, '.claude');
@@ -1447,6 +1447,35 @@ describe('runSubagentStop approach check', () => {
     const entry = logEntry();
     expect(entry['approach_check']).toBe('skipped');
     expect(entry['archived']).toBe(false);
+  });
+
+  it('should bounce once with the review and edited files when the bound skill was invoked', () => {
+    const comments = { ...TDD, name: 'code-comments', skill: 'grimoire.code-comments', review: 'Re-read comments.' };
+    makeManifest(projectDir, { [AGENT]: { approaches: [comments] } });
+    const transcriptPath = makeTranscripts([skillLine('grimoire.code-comments'), editLine()]);
+
+    stop({ transcriptPath });
+
+    const output = JSON.parse(stdoutText()) as { hookSpecificOutput: { additionalContext: string } };
+    const context = output.hookSpecificOutput.additionalContext;
+    expect(context.startsWith(APPROACH_CHECK_MARKER)).toBe(true);
+    expect(context).toContain('Re-read comments.');
+    expect(context).toContain('- a.cs');
+    const entry = logEntry();
+    expect(entry['approach_check']).toBe('bounced');
+    expect(entry['approach_reviews']).toEqual(['code-comments']);
+    expect(entry).not.toHaveProperty('approach_violations');
+  });
+
+  it('should not bounce for the review a second time', () => {
+    const comments = { ...TDD, name: 'code-comments', skill: 'grimoire.code-comments', review: 'Re-read comments.' };
+    makeManifest(projectDir, { [AGENT]: { approaches: [comments] } });
+    const transcriptPath = makeTranscripts([skillLine('grimoire.code-comments'), editLine(), markerLine()]);
+
+    stop({ transcriptPath });
+
+    expect(stdoutSpy).not.toHaveBeenCalled();
+    expect(logEntry()['approach_check']).toBe('passed');
   });
 
   it('should not bounce for directive-only approaches', () => {

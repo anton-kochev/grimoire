@@ -9,7 +9,7 @@ import {
   evaluateApproachCheck,
   loadAgentApproaches,
 } from '../src/approaches.js';
-import { transcriptHasEdits } from '../src/archive.js';
+import { extractEditedFiles, transcriptHasEdits } from '../src/archive.js';
 import type { ApproachEntry } from '../src/types.js';
 
 // --- Transcript line helpers ---
@@ -53,6 +53,19 @@ const MODERN_CSHARP: ApproachEntry = {
   skill: 'grimoire.modern-csharp',
 };
 
+const COMMENTS: ApproachEntry = {
+  name: 'code-comments',
+  directive: 'Comment only what the code cannot say.',
+  skill: 'grimoire.code-comments',
+  review: 'Re-read every comment in the files you edited.',
+};
+
+const CHECKLIST: ApproachEntry = {
+  name: 'checklist',
+  directive: 'Keep the changelog current.',
+  review: 'Confirm the changelog mentions every user-visible change.',
+};
+
 describe('buildApproachMandate', () => {
   it('includes the agent type and every approach name and directive', () => {
     const mandate = buildApproachMandate('grimoire.csharp-coder', [TDD, DOCS_FIRST]);
@@ -93,6 +106,25 @@ describe('buildApproachMandate', () => {
 
     expect(mandate).not.toContain(APPROACH_CHECK_MARKER);
   });
+
+  it('announces the final review pass when an approach has a review', () => {
+    const mandate = buildApproachMandate('grimoire.csharp-coder', [TDD, CHECKLIST]);
+
+    expect(mandate).toContain('final review');
+    expect(mandate).toContain('checklist');
+  });
+
+  it('does not announce a final review when no approach has one', () => {
+    const mandate = buildApproachMandate('grimoire.csharp-coder', [TDD, DOCS_FIRST]);
+
+    expect(mandate).not.toContain('final review');
+  });
+
+  it('does not contain the marker when an approach has a review', () => {
+    const mandate = buildApproachMandate('grimoire.csharp-coder', [COMMENTS]);
+
+    expect(mandate).not.toContain(APPROACH_CHECK_MARKER);
+  });
 });
 
 describe('buildApproachFeedback', () => {
@@ -117,13 +149,68 @@ describe('buildApproachFeedback', () => {
     expect(feedback).toContain('Fix any violations');
     expect(feedback).toContain('Then finish');
   });
+
+  it('asks for a final report that keeps the original task results', () => {
+    // The run's last message becomes its result; a report about only the
+    // re-check would hide what the run actually changed from the caller.
+    for (const feedback of [
+      buildApproachFeedback([TDD]),
+      buildApproachFeedback([], [CHECKLIST], ['a.cs']),
+    ]) {
+      expect(feedback).toContain('complete final report');
+      expect(feedback).toContain('results of the original task');
+    }
+  });
+
+  it('starts with the marker for a review-only bounce', () => {
+    const feedback = buildApproachFeedback([], [CHECKLIST], ['a.cs']);
+
+    expect(feedback.startsWith(APPROACH_CHECK_MARKER)).toBe(true);
+  });
+
+  it('gives each review checklist and the edited files for a review-only bounce', () => {
+    const feedback = buildApproachFeedback([], [COMMENTS, CHECKLIST], ['src/a.cs', 'src/b.cs']);
+
+    expect(feedback).toContain('code-comments');
+    expect(feedback).toContain(COMMENTS.review);
+    expect(feedback).toContain(CHECKLIST.review);
+    expect(feedback).toContain('- src/a.cs');
+    expect(feedback).toContain('- src/b.cs');
+    expect(feedback).toContain('Then finish');
+  });
+
+  it('does not report a compliance failure for a review-only bounce', () => {
+    const feedback = buildApproachFeedback([], [COMMENTS], ['a.cs']);
+
+    expect(feedback).not.toContain('FAILED');
+    expect(feedback).not.toContain('requires the skill');
+  });
+
+  it('combines missing skills and reviews in one feedback', () => {
+    const feedback = buildApproachFeedback([TDD], [COMMENTS], ['a.cs']);
+
+    expect(feedback).toContain('Approach "tdd" requires the skill "grimoire.unit-testing-dotnet"');
+    expect(feedback).toContain(COMMENTS.review);
+    expect(feedback).toContain('- a.cs');
+    expect(feedback.split(APPROACH_CHECK_MARKER)).toHaveLength(2);
+  });
+
+  it('caps the edited-file list and counts the rest', () => {
+    const files = Array.from({ length: 35 }, (_, i) => `f${i}.cs`);
+
+    const feedback = buildApproachFeedback([], [CHECKLIST], files);
+
+    expect(feedback).toContain('- f29.cs');
+    expect(feedback).not.toContain('- f30.cs');
+    expect(feedback).toContain('5 more');
+  });
 });
 
 describe('evaluateApproachCheck', () => {
-  it('skips when no approach is skill-backed', () => {
+  it('skips when no approach is skill-backed or has a review', () => {
     const result = evaluateApproachCheck([DOCS_FIRST], jsonl(editLine()), 'success');
 
-    expect(result).toEqual({ outcome: 'skipped', violated: [] });
+    expect(result).toEqual({ outcome: 'skipped', violated: [], reviews: [], editedFiles: [] });
   });
 
   it('skips for an empty approaches array', () => {
@@ -176,7 +263,7 @@ describe('evaluateApproachCheck', () => {
       'success',
     );
 
-    expect(result).toEqual({ outcome: 'passed', violated: [] });
+    expect(result).toEqual({ outcome: 'passed', violated: [], reviews: [], editedFiles: [] });
   });
 
   it('passes when the bound skill was invoked without edits', () => {
@@ -252,6 +339,125 @@ describe('evaluateApproachCheck', () => {
 
     expect(result.outcome).toBe('skipped');
   });
+
+  describe('with review approaches', () => {
+    it('bounces an editing run for a directive-only approach with a review', () => {
+      const result = evaluateApproachCheck([CHECKLIST], jsonl(editLine()), 'success');
+
+      expect(result).toEqual({ outcome: 'bounced', violated: [], reviews: [CHECKLIST], editedFiles: ['a.cs'] });
+    });
+
+    it('bounces for the review even when the bound skill was invoked', () => {
+      const result = evaluateApproachCheck(
+        [COMMENTS],
+        jsonl(skillLine('grimoire.code-comments'), editLine()),
+        'success',
+      );
+
+      expect(result.outcome).toBe('bounced');
+      expect(result.violated).toEqual([]);
+      expect(result.reviews).toEqual([COMMENTS]);
+    });
+
+    it('reports missing skills and reviews in one bounce', () => {
+      const result = evaluateApproachCheck([TDD, COMMENTS], jsonl(editLine()), 'success');
+
+      expect(result.outcome).toBe('bounced');
+      expect(result.violated).toEqual([TDD, COMMENTS]);
+      expect(result.reviews).toEqual([COMMENTS]);
+    });
+
+    it('lists only approaches that have a review', () => {
+      const result = evaluateApproachCheck(
+        [MODERN_CSHARP, CHECKLIST],
+        jsonl(skillLine('grimoire.modern-csharp'), editLine()),
+        'success',
+      );
+
+      expect(result.reviews).toEqual([CHECKLIST]);
+    });
+
+    it('collects edited files deduped in first-seen order', () => {
+      const result = evaluateApproachCheck(
+        [CHECKLIST],
+        jsonl(
+          toolUseLine('Edit', { file_path: 'b.cs' }),
+          toolUseLine('Write', { file_path: 'a.cs' }),
+          toolUseLine('Edit', { file_path: 'b.cs' }),
+        ),
+        'success',
+      );
+
+      expect(result.editedFiles).toEqual(['b.cs', 'a.cs']);
+    });
+
+    it('passes a read-only run', () => {
+      const result = evaluateApproachCheck([CHECKLIST], jsonl(toolUseLine('Read', { file_path: 'a.cs' })), 'success');
+
+      expect(result.outcome).toBe('passed');
+    });
+
+    it('passes once the marker is present and every bound skill was invoked', () => {
+      const result = evaluateApproachCheck(
+        [COMMENTS],
+        jsonl(skillLine('grimoire.code-comments'), editLine(), markerLine()),
+        'success',
+      );
+
+      expect(result.outcome).toBe('passed');
+    });
+
+    it('skips a second bounce when the marker is present and a skill is still missing', () => {
+      const result = evaluateApproachCheck([COMMENTS], jsonl(editLine(), markerLine()), 'success');
+
+      expect(result.outcome).toBe('skipped');
+    });
+
+    it('skips a cancelled run', () => {
+      const result = evaluateApproachCheck([CHECKLIST], jsonl(editLine()), 'cancelled');
+
+      expect(result.outcome).toBe('skipped');
+    });
+
+    it('skips when the transcript is unavailable', () => {
+      const result = evaluateApproachCheck([CHECKLIST], null, 'success');
+
+      expect(result.outcome).toBe('skipped');
+    });
+  });
+});
+
+describe('extractEditedFiles', () => {
+  it('returns file paths from Edit, Write, and MultiEdit in first-seen order', () => {
+    const text = jsonl(
+      toolUseLine('Write', { file_path: 'x.ts' }),
+      toolUseLine('MultiEdit', { file_path: 'y.ts' }),
+      toolUseLine('Edit', { file_path: 'x.ts' }),
+    );
+
+    expect(extractEditedFiles(text)).toEqual(['x.ts', 'y.ts']);
+  });
+
+  it('ignores non-edit tools, missing paths, and malformed lines', () => {
+    const text = [
+      'not json',
+      toolUseLine('Read', { file_path: 'r.ts' }),
+      toolUseLine('Edit'),
+      toolUseLine('Edit', { file_path: 42 }),
+      toolUseLine('Edit', { file_path: 'ok.ts' }),
+    ].join('\n');
+
+    expect(extractEditedFiles(text)).toEqual(['ok.ts']);
+  });
+
+  it('ignores tool_use-shaped content on non-assistant lines', () => {
+    const fakeUserEdit = JSON.stringify({
+      type: 'user',
+      message: { content: [{ type: 'tool_use', name: 'Edit', input: { file_path: 'a.cs' } }] },
+    });
+
+    expect(extractEditedFiles(jsonl(fakeUserEdit))).toEqual([]);
+  });
 });
 
 describe('transcriptHasEdits', () => {
@@ -305,6 +511,18 @@ describe('loadAgentApproaches', () => {
     });
 
     expect(loadAgentApproaches(testDir, 'agent-a')).toEqual([{ name: 'tdd', directive: 'Tests first.' }]);
+  });
+
+  it('keeps the review checklist', () => {
+    writeConfig({
+      router: {
+        agents: { 'agent-a': { approaches: [{ name: 'c', directive: 'd', review: 'Check comments.' }] } },
+      },
+    });
+
+    expect(loadAgentApproaches(testDir, 'agent-a')).toEqual([
+      { name: 'c', directive: 'd', review: 'Check comments.' },
+    ]);
   });
 
   it('returns [] when the agent has no approaches', () => {

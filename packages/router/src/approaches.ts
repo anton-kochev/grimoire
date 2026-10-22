@@ -1,15 +1,18 @@
 /**
  * Enforced approaches: binding directives attached to agents in
  * `.claude/grimoire.json` (`router.agents.<name>.approaches`). The router
- * injects a mandate at SubagentStart and, for skill-backed approaches,
- * verifies at SubagentStop that the bound skill was invoked — bouncing a
- * non-compliant editing run back exactly once.
+ * injects a mandate at SubagentStart. At SubagentStop it bounces an editing
+ * run back exactly once when a bound skill was never invoked or an approach
+ * asks for a final review of the edited files.
  */
 
 import type { ApproachEntry } from './types.js';
 import { parseApproachEntry } from './manifest.js';
 import { loadGrimoireConfig } from './grimoire-config.js';
-import { extractActivatedSkills, transcriptHasEdits } from './archive.js';
+import { extractActivatedSkills, extractEditedFiles, transcriptHasEdits } from './archive.js';
+
+/** Edited files listed in the review feedback; the rest are counted. */
+const MAX_LISTED_FILES = 30;
 
 /**
  * Marks bounce feedback in the transcript; its presence caps the adherence
@@ -97,74 +100,124 @@ export function buildApproachMandate(
     );
   }
 
+  const reviewed = approaches.filter((a) => a.review).map((a) => `"${a.name}"`);
+  if (reviewed.length > 0) {
+    parts.push(
+      '',
+      'When you finish a run that edited files, you will be asked once for a final review pass',
+      `(${reviewed.join(', ')}) over the files you edited.`,
+    );
+  }
+
   return parts.join('\n');
 }
 
 /**
  * Builds the bounce feedback injected as SubagentStop additionalContext —
- * the run continues so the agent can act on it.
+ * the run continues so the agent can act on it. Missing skills and review
+ * requests share one message: the marker caps the run at one bounce.
  */
-export function buildApproachFeedback(violated: readonly ApproachEntry[]): string {
-  const bullets = violated.map(
-    (v) => `- Approach "${v.name}" requires the skill "${v.skill}"`,
+export function buildApproachFeedback(
+  violated: readonly ApproachEntry[],
+  reviews: readonly ApproachEntry[] = [],
+  editedFiles: readonly string[] = [],
+): string {
+  const lines: string[] = [];
+  const steps: string[] = [];
+
+  if (violated.length > 0) {
+    lines.push(
+      `${APPROACH_CHECK_MARKER} Approach compliance check: FAILED.`,
+      '',
+      'This run made file edits but never invoked the skill required by its enforced approach(es):',
+      ...violated.map((v) => `- Approach "${v.name}" requires the skill "${v.skill}"`),
+    );
+    steps.push(
+      violated.length === 1
+        ? `Invoke the Skill tool with skill "${violated[0]!.skill}" and read it.`
+        : 'Invoke the Skill tool for each skill listed above and read them.',
+      "Review every edit you made in this run against that skill's methodology.",
+    );
+  } else {
+    lines.push(`${APPROACH_CHECK_MARKER} Approach check: final review requested.`);
+  }
+
+  if (reviews.length > 0) {
+    lines.push('', 'You finished editing. Your enforced approach(es) require a final review pass:');
+    for (const r of reviews) lines.push('', `### ${r.name}`, r.review!);
+
+    const listed = editedFiles.slice(0, MAX_LISTED_FILES).map((f) => `- ${f}`);
+    const rest = editedFiles.length - listed.length;
+    lines.push('', 'Files edited in this run:', ...listed);
+    if (rest > 0) lines.push(`- …and ${rest} more`);
+
+    steps.push('Carry out each final review above on the files you edited.');
+  }
+
+  // The run's last message becomes its result, so the report must restate the
+  // original task's outcome, not just this check.
+  steps.push(
+    'Fix any violations you find.',
+    'Then finish with your complete final report: the results of the original task, plus ' +
+      'what this check changed.',
   );
-  const invokeStep =
-    violated.length === 1
-      ? `1. Invoke the Skill tool with skill "${violated[0]!.skill}" and read it.`
-      : '1. Invoke the Skill tool for each skill listed above and read them.';
 
   return [
-    `${APPROACH_CHECK_MARKER} Approach compliance check: FAILED.`,
-    '',
-    'This run made file edits but never invoked the skill required by its enforced approach(es):',
-    ...bullets,
+    ...lines,
     '',
     'Do ALL of the following now, before finishing:',
-    invokeStep,
-    "2. Review every edit you made in this run against that skill's methodology.",
-    '3. Fix any violations you find.',
-    '4. Then finish, summarizing what you re-checked or changed.',
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
   ].join('\n');
 }
 
 /**
- * Result of the SubagentStop adherence check. `violated` is non-empty only
- * when the outcome is `bounced`.
+ * Result of the SubagentStop adherence check. `violated`, `reviews`, and
+ * `editedFiles` are filled only when the outcome is `bounced`.
  */
 export interface ApproachCheckResult {
   outcome: 'passed' | 'bounced' | 'skipped';
   violated: ApproachEntry[];
+  reviews: ApproachEntry[];
+  editedFiles: string[];
 }
 
 /**
- * Decides whether a finished run honored its skill-backed approaches.
- * Decision order matters:
- *   1. nothing skill-backed → skipped (nothing verifiable)
+ * Decides whether a finished run needs to be sent back. Decision order matters:
+ *   1. nothing skill-backed or reviewed → skipped (nothing to act on)
  *   2. cancelled/error stop → skipped (don't pile onto a failed run)
  *   3. no transcript → skipped (fail open; hooks never wedge)
- *   4. every bound skill invoked → passed (even after a prior bounce)
- *   5. marker already present → skipped (at most one bounce per run)
- *   6. no edits made → skipped (read-only runs have nothing to enforce)
- *   7. otherwise → bounced with the missing approaches
+ *   4. marker already present → passed if every bound skill was invoked,
+ *      else skipped (at most one bounce per run)
+ *   5. no edits made → same passed/skipped split (read-only runs have
+ *      nothing to enforce or review)
+ *   6. no missing skills and no reviews → passed
+ *   7. otherwise → bounced with the missing skills, reviews, and edited files
  */
 export function evaluateApproachCheck(
   approaches: readonly ApproachEntry[],
   transcriptText: string | null,
   stopReason?: string,
 ): ApproachCheckResult {
-  const skipped: ApproachCheckResult = { outcome: 'skipped', violated: [] };
+  const result = (outcome: ApproachCheckResult['outcome']): ApproachCheckResult => ({
+    outcome,
+    violated: [],
+    reviews: [],
+    editedFiles: [],
+  });
 
   const skillBacked = approaches.filter((a) => a.skill);
-  if (skillBacked.length === 0) return skipped;
-  if (stopReason === 'cancelled' || stopReason === 'error') return skipped;
-  if (transcriptText === null) return skipped;
+  const reviews = approaches.filter((a) => a.review);
+  if (skillBacked.length === 0 && reviews.length === 0) return result('skipped');
+  if (stopReason === 'cancelled' || stopReason === 'error') return result('skipped');
+  if (transcriptText === null) return result('skipped');
 
   const activated = new Set(extractActivatedSkills(transcriptText));
   const missing = skillBacked.filter((a) => !activated.has(a.skill!));
-  if (missing.length === 0) return { outcome: 'passed', violated: [] };
+  const settled = result(missing.length === 0 ? 'passed' : 'skipped');
 
-  if (transcriptText.includes(APPROACH_CHECK_MARKER)) return skipped;
-  if (!transcriptHasEdits(transcriptText)) return skipped;
+  if (transcriptText.includes(APPROACH_CHECK_MARKER)) return settled;
+  if (!transcriptHasEdits(transcriptText)) return settled;
+  if (missing.length === 0 && reviews.length === 0) return result('passed');
 
-  return { outcome: 'bounced', violated: missing };
+  return { outcome: 'bounced', violated: missing, reviews, editedFiles: extractEditedFiles(transcriptText) };
 }

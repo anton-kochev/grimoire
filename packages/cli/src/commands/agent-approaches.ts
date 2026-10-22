@@ -222,6 +222,7 @@ export async function runAgentApproachesFor(projectDir: string, agentName: strin
     if (!def) continue; // only catalog entries can be newly checked
 
     const approach: ManifestApproachEntry = { name: def.id, directive: def.directive };
+    if (def.review) approach.review = def.review;
     const skill = await resolveBoundSkill(agentName, def, assignedSkills, installedSkills);
 
     if (skill) {
