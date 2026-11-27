@@ -22,6 +22,49 @@ describe('splitSegments', () => {
     expect(splitSegments('a ;; b')).toEqual(['a', 'b']);
     expect(splitSegments('   ')).toEqual([]);
   });
+
+  it('does not split on operators inside single quotes', () => {
+    expect(splitSegments(`grep -n '55432\\|Testcontainers' f.cs`)).toEqual([
+      `grep -n '55432\\|Testcontainers' f.cs`,
+    ]);
+    expect(splitSegments(`awk '{ a; b }' f.cs`)).toEqual([`awk '{ a; b }' f.cs`]);
+  });
+
+  it('does not split on operators inside plain double quotes', () => {
+    expect(splitSegments(`grep -E "a|b;c && d" f.cs`)).toEqual([`grep -E "a|b;c && d" f.cs`]);
+  });
+
+  it('keeps an escaped quote inside double quotes from closing them', () => {
+    expect(splitSegments(`grep "a\\"|b" f.cs`)).toEqual([`grep "a\\"|b" f.cs`]);
+  });
+
+  it('does not split on a backslash-escaped operator outside quotes', () => {
+    expect(splitSegments('grep a\\|b f.cs')).toEqual(['grep a\\|b f.cs']);
+  });
+
+  it('still splits on operators outside the quotes', () => {
+    expect(splitSegments(`grep 'a|b' f.cs | sed -i x g.cs`)).toEqual([
+      `grep 'a|b' f.cs`,
+      'sed -i x g.cs',
+    ]);
+  });
+
+  it('still splits inside double quotes that run a command substitution', () => {
+    // `"$(…)"` and backticks execute their contents, so the operators in them
+    // are real and every command inside has to be seen as its own segment.
+    expect(splitSegments(`cat "$(cat a; sed -i x f.cs)"`)).toContainEqual(
+      expect.stringMatching(/^sed -i x f\.cs/),
+    );
+    expect(splitSegments('cat "`cat a; sed -i x f.cs`"')).toContainEqual(
+      expect.stringMatching(/^sed -i x f\.cs/),
+    );
+  });
+
+  it('treats an unterminated quote as running to the end', () => {
+    expect(splitSegments(`python -c "open('a.cs','w'); x`)).toEqual([
+      `python -c "open('a.cs','w'); x`,
+    ]);
+  });
 });
 
 describe('commandHead', () => {
@@ -83,6 +126,29 @@ describe('isReadOnlySegment', () => {
 
   it('treats a bare git as not read-only', () => {
     expect(isReadOnlySegment('git')).toBe(false);
+  });
+
+  it('rejects read-only heads given a flag that writes or runs a command', () => {
+    for (const cmd of [
+      'find . -name Cache.cs -delete',
+      "find src -exec sh -c 'x' \\;",
+      'find src -execdir rm {} +',
+      'find src -ok rm {} \\;',
+      'find src -fprint out.txt',
+      'fd Cache -x rm',
+      'fd Cache --exec-batch rm',
+      'tree -o src/Cache.cs',
+      'git diff --output=src/Cache.cs',
+      'git log --output src/Cache.cs',
+    ]) {
+      expect(isReadOnlySegment(cmd), cmd).toBe(false);
+    }
+  });
+
+  it('keeps those heads read-only without the writing flag', () => {
+    for (const cmd of ['find src -name Cache.cs', 'fd Cache src', 'tree src', 'git diff src/Cache.cs']) {
+      expect(isReadOnlySegment(cmd), cmd).toBe(true);
+    }
   });
 
   it('fails closed on an assignment-only fragment', () => {
@@ -172,6 +238,34 @@ describe('bashCandidatePaths', () => {
   it('catches mv/cp restoring over an owned file', () => {
     expect(bashCandidatePaths('mv /tmp/patched src/Cache.cs')).toContain('src/Cache.cs');
     expect(bashCandidatePaths('git checkout -- src/Cache.cs')).toContain('src/Cache.cs');
+  });
+
+  it('passes a read-only grep whose quoted pattern holds | or ;', () => {
+    // The observed false block: the `\|` alternation split the grep, and the
+    // fragment after it read as an unknown, mutating command naming the file.
+    const cmd = `cd server/dotnet; grep -n '55432\\|Testcontainers\\|PostgreSqlBuilder' tests/TestInventory.cs | head`;
+    expect(bashCandidatePaths(cmd)).not.toContain('tests/TestInventory.cs');
+    expect(bashCandidatePaths(`rg "a;b|c" src/Cache.cs`)).toEqual([]);
+  });
+
+  it('still catches a write inside a quoted shell payload', () => {
+    expect(bashCandidatePaths(`bash -c "cat a; sed -i x src/Cache.cs"`)).toContain('src/Cache.cs');
+    expect(bashCandidatePaths(`sh -c 'cat a | tee src/Cache.cs'`)).toContain('src/Cache.cs');
+  });
+
+  it('catches a write run through find -exec once quotes stop splitting it', () => {
+    const cmd = `find src -name '*.cs' -exec sh -c 'cat a; sed -i x src/Cache.cs' \\;`;
+    expect(bashCandidatePaths(cmd)).toContain('src/Cache.cs');
+  });
+
+  it('catches a write inside a command substitution in double quotes', () => {
+    expect(bashCandidatePaths(`cat "$(cat a; sed -i x src/Cache.cs)"`)).toContain('src/Cache.cs');
+  });
+
+  it('resumes splitting after a command-substitution quote closes', () => {
+    // A closing `"` misread as an opener would swallow the pipe and the sed.
+    expect(bashCandidatePaths(`cat "$(x)" | sed -i y "src/Cache.cs"`)).toContain('src/Cache.cs');
+    expect(bashCandidatePaths(`cat "$(x)" > src/Cache.cs`)).toContain('src/Cache.cs');
   });
 
   it('returns nothing for an empty or whitespace command', () => {

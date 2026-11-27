@@ -51,16 +51,101 @@ const HEAD_WRAPPERS: ReadonlySet<string> = new Set(['sudo', 'command', 'env', 'n
 const ENV_ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 
 /**
+ * Flags that turn a read-only head into one that writes files or runs another
+ * command. A segment carrying one is analyzed like any mutating command.
+ */
+const WRITING_FLAGS: ReadonlyMap<string, RegExp> = new Map([
+  ['find', /^-(?:delete|exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/],
+  ['fd', /^(?:-x|-X|--exec|--exec-batch)$/],
+  ['tree', /^-o$/],
+  ['git', /^--output(?:=|$)/],
+]);
+
+/**
  * Splits a command into independently-analyzed segments on `&&`, `||`, `;`,
- * `|` and newlines. This is not a shell parser — an operator inside quotes
- * splits too. That over-splits, which is safe: more segments means more
- * candidate tokens checked, never fewer.
+ * `|` and newlines that the shell would treat as operators.
+ *
+ * Operators inside single quotes, inside double quotes and after a backslash
+ * are literal text to the shell, so they don't split: `grep 'a\|b' f.cs` is one
+ * read-only grep, not a grep plus an unknown command naming `f.cs`. Keeping a
+ * quoted payload whole is safe because a segment whose head isn't read-only
+ * contributes every token it mentions, quoted or not — `python -c "…;open('x')"`
+ * and `sh -c '…'` are still checked in full.
+ *
+ * One exception: double quotes containing `$(` or a backtick still split
+ * inside, since the shell executes what they hold and a read-only head in
+ * front (`cat "$(sed -i …)"`) must not hide it. Not a shell parser — an
+ * unterminated quote runs to the end of the command.
  */
 export function splitSegments(command: string): string[] {
-  return command
-    .split(/(?:\|\||&&|[;|\n])+/)
-    .map((s) => s.trim())
-    .filter((s) => s !== '');
+  const segments: string[] = [];
+  let current = '';
+  let i = 0;
+
+  const flush = (): void => {
+    const trimmed = current.trim();
+    if (trimmed !== '') segments.push(trimmed);
+    current = '';
+  };
+
+  while (i < command.length) {
+    const ch = command[i]!;
+
+    if (ch === '\\' && i + 1 < command.length) {
+      current += ch + command[i + 1];
+      i += 2;
+      continue;
+    }
+
+    if (ch === "'") {
+      const end = command.indexOf("'", i + 1);
+      const stop = end === -1 ? command.length : end + 1;
+      current += command.slice(i, stop);
+      i = stop;
+      continue;
+    }
+
+    if (ch === '"') {
+      const end = closingDoubleQuote(command, i + 1);
+      const stop = end === -1 ? command.length : end + 1;
+      const body = command.slice(i + 1, end === -1 ? command.length : end);
+      if (body.includes('$(') || body.includes('`')) {
+        // Executes its contents: split them as commands of their own. The
+        // cut around them over-splits, which only ever adds checked tokens.
+        flush();
+        segments.push(...splitSegments(body));
+        i = stop;
+        continue;
+      }
+      current += command.slice(i, stop);
+      i = stop;
+      continue;
+    }
+
+    if (ch === ';' || ch === '|' || ch === '\n' || (ch === '&' && command[i + 1] === '&')) {
+      flush();
+      i += ch === '&' || (ch === '|' && command[i + 1] === '|') ? 2 : 1;
+      continue;
+    }
+
+    current += ch;
+    i += 1;
+  }
+
+  flush();
+  return segments;
+}
+
+/** Index of the `"` closing a double-quoted string opened before `from`, skipping `\"`; -1 if none. */
+function closingDoubleQuote(command: string, from: number): number {
+  for (let i = from; i < command.length; i++) {
+    if (command[i] === '\\') {
+      i += 1;
+      continue;
+    }
+    if (command[i] === '"') return i;
+  }
+  return -1;
 }
 
 /**
@@ -82,6 +167,8 @@ export function commandHead(segment: string): string {
 /** True when the segment's head — and, for git, its subcommand — cannot write files. */
 export function isReadOnlySegment(segment: string): boolean {
   const head = commandHead(segment);
+  const writingFlag = WRITING_FLAGS.get(head);
+  if (writingFlag && segment.trim().split(/\s+/).some((w) => writingFlag.test(w))) return false;
   // No identifiable command — typically an assignment-only fragment left by
   // over-splitting a quoted payload (`python -c "…;p='Owned.cs';…"`). That
   // fragment carries the path, so it must fail closed, not open.
