@@ -5,10 +5,15 @@
   "description": "Collection of specialized agents and skills for Claude Code",
   "scripts": {
     "test": "pnpm -r test",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "changelog:cli": "node scripts/changelog.mjs cli",
+    "changelog:router": "node scripts/changelog.mjs router"
   },
   "packageManager": "pnpm@10.28.2",
   "engines": {
     "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "git-cliff": "^2.14.2"
   }
 }

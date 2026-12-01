@@ -1,0 +1,82 @@
+# git-cliff config shared by both package changelogs.
+# The package is picked on the command line (see the changelog:* scripts in
+# the root package.json): --include-path limits commits to the package's
+# folder and --tag-pattern limits releases to its tags.
+
+[changelog]
+header = """
+# Changelog
+
+All notable changes to this package are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+This file is generated from Conventional Commits by [git-cliff](https://git-cliff.org).\n
+"""
+# Groups carry an HTML-comment prefix only to force section order; striptags
+# removes it before rendering. The "Release" group (version-bump commits) is
+# never printed: it only exists so a release with nothing else in it still
+# renders, instead of git-cliff dropping that published version.
+body = """
+{% set release_commits = commits | filter(attribute="group", value="<!-- 9 -->Release") -%}
+{% if version -%}
+## [{{ version | split(pat="/v") | last }}] - {{ timestamp | date(format="%Y-%m-%d") }}
+{% if version is starting_with("skill-router/") %}
+_Published as `@grimoire-cc/skill-router`._
+{% endif -%}
+{% else -%}
+## [Unreleased]
+{% endif -%}
+{% if release_commits | length == commits | length %}
+_Version bump only; no user-facing changes._
+{% endif -%}
+{% for group, commits in commits | group_by(attribute="group") %}{% if group != "<!-- 9 -->Release" %}
+### {{ group | striptags | trim }}
+{% for commit in commits %}
+- {% if commit.scope and commit.scope not in ["cli", "router", "skill-router", "cli,router", "router,cli"] %}**{{ commit.scope }}:** {% endif -%}
+  {{ commit.message | upper_first }}\
+  {% if commit.breaking and commit.breaking_description and commit.breaking_description != commit.message %}. {{ commit.breaking_description | split(pat="\n") | join(sep=" ") | trim_end_matches(pat=".") }}{% endif %} \
+  ([{{ commit.id | truncate(length=7, end="") }}](https://github.com/anton-kochev/grimoire/commit/{{ commit.id }}))\
+{% endfor %}
+{% endif %}{% endfor %}\n
+"""
+footer = """
+{% for release in releases -%}
+{% if release.version -%}
+{% if release.previous.version -%}
+[{{ release.version | split(pat="/v") | last }}]: https://github.com/anton-kochev/grimoire/compare/{{ release.previous.version }}...{{ release.version }}
+{% else -%}
+[{{ release.version | split(pat="/v") | last }}]: https://github.com/anton-kochev/grimoire/tree/{{ release.version }}
+{% endif -%}
+{% elif release.previous.version -%}
+[Unreleased]: https://github.com/anton-kochev/grimoire/compare/{{ release.previous.version }}...HEAD
+{% endif -%}
+{% endfor %}
+"""
+trim = true
+# Template conditionals leave stray blank lines; collapse them.
+postprocessors = [{ pattern = '\n{3,}', replace = "\n\n" }]
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+# Must stay off: it also overrides --skip-commit, which would leak other
+# packages' breaking commits in. The breaking parser runs first anyway, so a
+# breaking chore still shows up.
+protect_breaking_commits = false
+# Drop any commit no parser below matches (test, ci, build, style, ...).
+filter_commits = true
+sort_commits = "oldest"
+topo_order = false
+commit_parsers = [
+  { field = "breaking", pattern = "true", group = "<!-- 0 -->Breaking Changes" },
+  { message = "^feat", group = "<!-- 1 -->Added" },
+  { message = "^(refactor|perf)", group = "<!-- 2 -->Changed" },
+  { message = "^revert", group = "<!-- 3 -->Removed" },
+  { message = "^fix", group = "<!-- 4 -->Fixed" },
+  # Pack skill/agent content changes ship to users, so docs stay visible.
+  { message = "^docs", group = "<!-- 5 -->Documentation" },
+  { message = '^chore(\([^)]*\))?: (release|bump)', group = "<!-- 9 -->Release" },
+  { message = "^chore", skip = true },
+]
