@@ -25,20 +25,23 @@ Generate git commit messages following the [Conventional Commits 1.0.0](https://
 
 ### Subject (mandatory)
 
-One sentence. Lowercase, no period, ≤72 chars. Declarative when stating a problem ("users locked out after reset"); imperative when describing added value ("add date-range filter").
+One sentence. Lowercase, no period, ≤72 chars. The type decides the framing:
 
-**Primary goal: answer "what problem does this change solve?"**
+| Type | Framing | Example |
+| ------ | --------- | --------- |
+| `fix` | Problem, declarative: the symptom the fix removes | `fix(auth): users locked out after password reset` |
+| everything else | Value, imperative: what the change adds or does | `feat(api): add date-range filter to results query` |
 
-Lead with the symptom or outcome — not the technical mechanism:
+**Why the split:** changelog tools (git-cliff, release-please, semantic-release) print the subject word for word under a section heading. "Fixed: users locked out after password reset" reads right. "Added: no way to filter by date range" reads as if the gap was added.
+
+Either way, lead with the outcome a user sees, not the technical mechanism:
 
 - Prefer: `fix(auth): users locked out after password reset`
 - Avoid: `fix(auth): fix token expiry logic in resetPassword`
 
-When no problem framing fits (greenfield feature, pure refactor) — describe the value added instead. Don't force it.
-
 ### Description paragraph (optional)
 
-Up to 3 sentences, plain prose. Answers **"what value does this add?"**
+Up to 3 sentences, plain prose. Answers the question the subject leaves open: for a `fix`, what value the fix adds; for other types, what problem prompted the change.
 
 Include only when there's a clear, non-obvious answer. Omit otherwise. Does not restate the subject.
 
@@ -83,8 +86,8 @@ When user invokes /commit:
 
 2. **Analyze changes** and determine:
    - Filter out trivial changes (see below)
-   - Ask: **"what problem does this solve?"** — use that as the subject
    - Primary type (feat, fix, docs, etc.)
+   - Subject framed for that type: the symptom for `fix`, the added value for everything else
    - Scope if applicable (component, module, or file area)
    - Whether description paragraph or bullet points add value
 
@@ -123,12 +126,13 @@ Only document changes with semantic meaning or technical impact. For pure format
 
 ## Rules
 
-- Subject answers "what problem does this solve?" when possible
-- Subject must be lowercase; declarative when problem-framed ("users locked out after reset"), imperative when value-framed ("add feature" not "added feature")
+- Subject framing follows the type: `fix` names the problem, declaratively ("users locked out after reset"); every other type names the value, imperatively ("add feature" not "added feature" or "no way to do X")
+- Subject must be lowercase
+- Write the subject to read as a changelog line under its type's heading (Fixed, Added, Changed, ...)
 - No period at end of subject
 - Keep subject under 72 characters
 - Scope is optional but recommended for larger codebases
-- Description paragraph: only include when there's a clear, non-obvious answer to "what value does this add?"
+- Description paragraph: only include when there's a clear, non-obvious answer to the question the subject leaves open
 - Bullet points: technical details / implementation notes that explain why each change was made, one point per logical change
 - Default to subject-only; add a body only when it earns its place
 - Be concise — avoid redundant or verbose language
@@ -141,7 +145,7 @@ Only document changes with semantic meaning or technical impact. For pure format
 **Subject only (simple change):**
 
 ```plain
-docs: missing setup step in README
+docs: add missing setup step to README
 ```
 
 **Fix — problem-framed subject + full 3-part body:**
@@ -156,10 +160,12 @@ so the confirmation email always arrived with an expired link.
 - integration test added because unit mocks couldn't reproduce the timing window
 ```
 
-**Feature with scope:**
+**Feature — value-framed subject, the problem goes in the body:**
 
 ```plain
-feat(api): no way to query enrichment results by date range
+feat(api): add date-range filter to enrichment results query
+
+There was no way to query results by date range.
 
 - date filtering was the top support request from enterprise customers
 - ISO 8601 chosen for consistency with existing timestamp fields
@@ -177,7 +183,9 @@ Now validates and rejects rows with empty required fields with a clear error.
 **Breaking change:**
 
 ```plain
-feat(api)!: clients can't tell enrichment errors from empty results
+feat(api)!: wrap enrichment responses in a JSON envelope with errors
+
+Clients couldn't tell enrichment errors from empty results.
 
 BREAKING CHANGE: Response now returns JSON wrapper with metadata
 instead of raw CSV. Clients must update parsing logic.
