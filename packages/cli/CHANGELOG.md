@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 This file is generated from Conventional Commits by [git-cliff](https://git-cliff.org).
 
+## [0.38.0] - 2026-12-22
+
+### Added
+
+- **mobile-pack:** Add swift architect and coder agents ([fa53a89](https://github.com/anton-kochev/grimoire/commit/fa53a8945acc031e1e6c9e121a695f3a3d1ac070))
+
 ## [0.37.1] - 2026-12-01
 
 ### Documentation
@@ -522,6 +528,7 @@ _Version bump only; no user-facing changes._
 - Sort log viewer sessions by most recent record descending ([c586959](https://github.com/anton-kochev/grimoire/commit/c586959298602e678e982d4698522381b14e9a4f))
 - Replace brace-counting NDJSON parser with line-by-line JSON.parse ([ce09eee](https://github.com/anton-kochev/grimoire/commit/ce09eee6c71800506cbaa142a04788c784cc3f14))
 
+[0.38.0]: https://github.com/anton-kochev/grimoire/compare/cli/v0.37.1...cli/v0.38.0
 [0.37.1]: https://github.com/anton-kochev/grimoire/compare/cli/v0.37.0...cli/v0.37.1
 [0.37.0]: https://github.com/anton-kochev/grimoire/compare/cli/v0.36.0...cli/v0.37.0
 [0.36.0]: https://github.com/anton-kochev/grimoire/compare/cli/v0.35.1...cli/v0.36.0
