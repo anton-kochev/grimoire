@@ -344,10 +344,10 @@ Grimoire ships eleven packs. Install any subset with `grimoire add`.
 
 | Pack | Contents |
 |------|----------|
-| `dev-pack` | Language-agnostic code review and TDD — agents plus shared review/TDD skills |
+| `dev-pack` | Language-agnostic code review and testing — agents plus review, TDD, code-comment, and commit skills |
 | `dotnet-pack` | C#/.NET architect, coder, test writer, and reviewer agents, plus skills for modern C#, ASP.NET Core APIs, XML docs, testing, and the feature workflow |
 | `ts-pack` | TypeScript coder plus modern-TypeScript and TS testing skills |
-| `frontend-pack` | Angular and Vue 3 coders |
+| `frontend-pack` | Front-end architect plus Angular and Vue 3 coders |
 | `rust-pack` | Rust architect, coder, and Rust testing skill |
 | `mobile-pack` | Swift architect and coder — iOS and other Apple platforms, plus Swift packages and server-side Swift |
 | `go-pack` | Go unit testing skill |
@@ -386,6 +386,7 @@ Agents are installed into `.claude/agents/`. Each is a single markdown file with
 
 | Agent | What it does |
 |-------|--------------|
+| `grimoire.frontend-architect` | Front-end architecture — component hierarchies, state management, feature boundaries, routing, API-layer contracts, rendering strategy. Framework-agnostic, with dedicated Angular and Vue guidance. |
 | `grimoire.angular-coder` | Writes and debugs Angular — components, services, directives, pipes, guards, resolvers — reading the codebase to match conventions. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 | `grimoire.vue3-coder` | Builds Vue 3 with the Composition API and `<script setup>`, Pinia, Vue Router, and reactivity debugging. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 
@@ -426,6 +427,7 @@ Skills are installed into `.claude/skills/`. Each is a directory with a `SKILL.m
 |-------|---------|
 | `grimoire.code-review-standards` | Shared review methodology — severity-prioritized criteria, a deterministic quality rating, and a standard report format. Backs the code reviewers. |
 | `grimoire.tdd` | Test-first workflow — list behaviors, drive each through red-green-refactor, let the tests shape the design. Any language. |
+| `grimoire.code-comments` | Rules for code comments in any language — what earns a comment, what to cut, and how to keep comments accurate as code changes. |
 | `grimoire.conventional-commit` | Generate git commits following [Conventional Commits 1.0.0](https://www.conventionalcommits.org/). Invoke with `/grimoire.conventional-commit`. |
 
 ### dotnet-pack
