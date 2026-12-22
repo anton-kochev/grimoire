@@ -2,7 +2,7 @@
 
 A collection of specialized agents and skills for [Claude Code](https://docs.anthropic.com/en/docs/claude-code).
 
-Extend Claude Code with domain-specific agents, reusable skills, and agent enforcement that routes edits of owned files through the right specialist — coders, reviewers, and architects for .NET, TypeScript, Angular, Vue, and Rust, plus skills for testing, git commits, requirements, documentation, and content.
+Extend Claude Code with domain-specific agents, reusable skills, and agent enforcement that routes edits of owned files through the right specialist — coders, reviewers, and architects for .NET, TypeScript, Angular, Vue, Rust, and Swift, plus skills for testing, git commits, requirements, documentation, and content.
 
 [![CI](https://github.com/anton-kochev/grimoire/actions/workflows/ci.yml/badge.svg)](https://github.com/anton-kochev/grimoire/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/%40grimoire-cc%2Fcli.svg)](https://www.npmjs.com/package/@grimoire-cc/cli)
@@ -39,7 +39,7 @@ Agents and skills are the incantations, each encoding the grammar of one domain,
 ## Features
 
 - **CLI tool** — install, list, update, and remove agents and skills with `grimoire add/list/update/remove`; inspect sub-agent behavior and enforcement logs with `grimoire logs`
-- **Pre-built agents** — coders, reviewers, architects, and test writers for .NET, TypeScript, Angular, Vue, and Rust, plus language-agnostic review/TDD and content verification
+- **Pre-built agents** — coders, reviewers, architects, and test writers for .NET, TypeScript, Angular, Vue, Rust, and Swift, plus language-agnostic review/TDD and content verification
 - **Reusable skills** — language and framework best-practice guides (modern C#, ASP.NET Core APIs, modern TypeScript), testing playbooks for six languages, conventional commits, SRS/user-story generation, business-logic docs, README and skill authoring, translation, and content craft
 - **Agent enforcement** — optional router hooks that keep edits to owned files flowing through the right specialist agent
 - **Enforced approaches** — attach binding directives (TDD, Clean Architecture, …) to agents: the router injects the mandate when the agent starts and bounces non-compliant runs back for rework when they finish
@@ -340,7 +340,7 @@ tail -20 .claude/logs/grimoire-router.log | jq .
 
 ## Packs
 
-Grimoire ships ten packs. Install any subset with `grimoire add`.
+Grimoire ships eleven packs. Install any subset with `grimoire add`.
 
 | Pack | Contents |
 |------|----------|
@@ -349,6 +349,7 @@ Grimoire ships ten packs. Install any subset with `grimoire add`.
 | `ts-pack` | TypeScript coder plus modern-TypeScript and TS testing skills |
 | `frontend-pack` | Angular and Vue 3 coders |
 | `rust-pack` | Rust architect, coder, and Rust testing skill |
+| `mobile-pack` | Swift architect and coder — iOS and other Apple platforms, plus Swift packages and server-side Swift |
 | `go-pack` | Go unit testing skill |
 | `python-pack` | Python unit testing skill |
 | `essentials-pack` | Content crafting, fact checking, SRS/user-story generation, translation |
@@ -395,6 +396,13 @@ Agents are installed into `.claude/agents/`. Each is a single markdown file with
 | `grimoire.rust-architect` | High-level Rust architecture — module organization, trait design, ownership patterns, error-handling strategy, crate structure. |
 | `grimoire.rust-coder` | Writes, edits, and debugs Rust — features, bug fixes, tests, compiler errors, lifetimes, and borrow-checker issues. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
 
+### mobile-pack
+
+| Agent | What it does |
+|-------|--------------|
+| `grimoire.swift-architect` | High-level Swift architecture — module and package boundaries, actor isolation, state ownership, protocol design, Swift 6 migration planning. |
+| `grimoire.swift-coder` | Writes, edits, and debugs Swift — SwiftUI and UIKit/AppKit features, packages, tests, compiler errors, and concurrency issues. Ships the best-practice approach when direction conflicts with it, and documents the deviation. |
+
 ### essentials-pack
 
 | Agent | What it does |
@@ -404,7 +412,7 @@ Agents are installed into `.claude/agents/`. Each is a single markdown file with
 
 ### How Coders Handle Conflicting Direction
 
-All five coders — `csharp-coder`, `typescript-coder`, `angular-coder`, `vue3-coder`, `rust-coder` — share one stance: they prioritize engineering quality over instructions. When explicit direction conflicts with best practice on substance (correctness, safety, error handling, async hygiene), they implement the best-practice approach and document the deviation with its rationale. When the requested approach is equally sound, they follow it — deviating on taste alone erodes trust without improving the code.
+All six coders — `csharp-coder`, `typescript-coder`, `angular-coder`, `vue3-coder`, `rust-coder`, `swift-coder` — share one stance: they prioritize engineering quality over instructions. When explicit direction conflicts with best practice on substance (correctness, safety, error handling, async hygiene), they implement the best-practice approach and document the deviation with its rationale. When the requested approach is equally sound, they follow it — deviating on taste alone erodes trust without improving the code.
 
 They also share an identical tool set, so behavior is consistent across languages.
 
@@ -539,6 +547,7 @@ grimoire/
 │   │       ├── ts-pack/
 │   │       ├── frontend-pack/
 │   │       ├── rust-pack/
+│   │       ├── mobile-pack/
 │   │       ├── go-pack/
 │   │       ├── python-pack/
 │   │       ├── essentials-pack/
