@@ -1,0 +1,19 @@
+{
+  "name": "mobile-pack",
+  "version": "1.0.0",
+  "agents": [
+    {
+      "name": "grimoire.swift-architect",
+      "path": "agents/grimoire.swift-architect.md",
+      "description": "High-level architectural guidance for Swift projects — module and package boundaries, actor isolation and concurrency strategy, state ownership and data flow, protocol and API design, and Swift 6 migration planning. Produces architecture-altitude designs, plans, and reviews that a coder agent implements.",
+      "version": "1.0.0"
+    },
+    {
+      "name": "grimoire.swift-coder",
+      "path": "agents/grimoire.swift-coder.md",
+      "description": "Writes, edits, debugs, and refactors Swift code — SwiftUI and UIKit/AppKit features, packages, server-side Swift, tests, compiler errors, and Swift 6 concurrency issues. Prioritizes engineering quality: implements the best-practice approach when direction conflicts with it, and documents the deviation.",
+      "version": "1.0.0"
+    }
+  ],
+  "skills": []
+}
